@@ -118,10 +118,10 @@ func TestInventoryConcurrentLendNeverOversubscribes(t *testing.T) {
 
 	succeeded, conflicts := 0, 0
 	for err := range results {
-		switch {
-		case err == nil:
+		switch err {
+		case nil:
 			succeeded++
-		case err == ErrInsufficientStock:
+		case ErrInsufficientStock:
 			conflicts++
 		default:
 			require.NoError(t, err)
