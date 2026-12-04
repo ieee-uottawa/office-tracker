@@ -18,6 +18,7 @@ in either place shows up in both, and Discord messages go out either way.
 - Approvers review from **Requests** or by clicking a pending booking, and can
   untick individual dates of a repeat before approving.
 - **Google Calendar** subscribes to a private iCal feed of approved bookings.
+- `/inventory` tracks McNaughton Centre hardware and office supplies, CSV import/export, and hardware loans. Signed-in exec members can browse the catalog; only server admins (Manage Server) and Discord users or roles granted access on the **Access** tab can edit items or record loans.
 - `/admin` replaces the old API-key management page. The management API now
   needs an admin's sign-in or the `API_KEY`; device endpoints are unchanged.
 
