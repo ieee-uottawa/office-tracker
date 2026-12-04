@@ -111,7 +111,8 @@ func main() {
 		webCfg := httptransport.WebConfig{
 			PublicURL: cfg.PublicURL, ClientSecret: cfg.DiscordClientSecret, SessionSecret: cfg.SessionSecret,
 			BotToken: cfg.DiscordToken, GuildID: cfg.DiscordExecGuildID, APIKey: cfg.APIKey,
-			Booking: application.Services.Booking, OnBookingChange: bot.RefreshBookings,
+			Booking: application.Services.Booking, Inventory: application.Services.Inventory,
+			OnBookingChange: bot.RefreshBookings,
 		}
 		if webCfg.ClientID, err = discord.ApplicationID(cfg.DiscordToken); err != nil {
 			log.Error("website disabled: could not read the Discord application ID", "err", err)

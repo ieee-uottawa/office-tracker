@@ -33,7 +33,7 @@ type webApp struct {
 
 func newWebApp(cfg WebConfig) (*webApp, error) {
 	app := &webApp{auth: newWebAuth(cfg), cfg: cfg, pages: map[string]*template.Template{}, now: time.Now}
-	for _, page := range []string{"booking", "admin", "login", "message"} {
+	for _, page := range []string{"booking", "inventory", "admin", "login", "message"} {
 		t, err := template.ParseFS(webFiles, "web/templates/layout.html", "web/templates/"+page+".html")
 		if err != nil {
 			return nil, err
@@ -50,7 +50,7 @@ func newWebApp(cfg WebConfig) (*webApp, error) {
 	}
 	h := sha256.New()
 	h.Write(css)
-	for _, name := range []string{"js/common.js", "js/booking.js", "js/admin.js"} {
+	for _, name := range []string{"js/common.js", "js/booking.js", "js/inventory.js", "js/admin.js"} {
 		js, _ := fs.ReadFile(assets, name)
 		h.Write(js)
 	}
@@ -88,7 +88,7 @@ func (a *webApp) render(w http.ResponseWriter, status int, page string, d pageDa
 	}
 	d.ClientData["csrf"] = d.CSRF
 	if d.User != nil {
-		d.ClientData["user"] = map[string]any{"id": d.User.ID, "name": d.User.Name, "book": d.User.Book, "approve": d.User.Approve, "admin": d.User.Admin}
+		d.ClientData["user"] = map[string]any{"id": d.User.ID, "name": d.User.Name, "book": d.User.Book, "approve": d.User.Approve, "admin": d.User.Admin, "inventory": d.User.Inventory}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -170,6 +170,25 @@ func (a *webApp) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a.render(w, http.StatusOK, "admin", pageData{Title: "Admin", User: u, Scripts: []string{"admin.js"}})
+	case p == "/inventory":
+		u := a.currentUser(w, r)
+		if u == nil {
+			return
+		}
+		if err := a.resolveInventoryAccess(u); err != nil {
+			log.Error("load inventory access failed", "err", err)
+			a.render(w, http.StatusServiceUnavailable, "message", pageData{Title: "Inventory unavailable", User: u, Heading: "Inventory unavailable", Message: "We couldn't check inventory access right now. Try again in a minute.", Action: "Try again", ActionURL: "/inventory"})
+			return
+		}
+		a.render(w, http.StatusOK, "inventory", pageData{
+			Title:   "Inventory",
+			Page:    "inventory",
+			User:    u,
+			Scripts: []string{"inventory.js"},
+			ClientData: map[string]any{
+				"today": service.BookingDay(a.now()).Format("2006-01-02"),
+			},
+		})
 	case p == "/":
 		u := a.currentUser(w, r)
 		if u == nil {
@@ -188,7 +207,7 @@ func (a *webApp) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // isWebPath reports the paths the website handles itself.
 func isWebPath(p string) bool {
-	return p == "/" || p == "/login" || p == "/logout" || p == "/admin" || p == "/ui" || strings.HasPrefix(p, "/ui/") ||
+	return p == "/" || p == "/login" || p == "/logout" || p == "/admin" || p == "/inventory" || p == "/ui" || strings.HasPrefix(p, "/ui/") ||
 		strings.HasPrefix(p, "/assets/") || strings.HasPrefix(p, "/auth/") || strings.HasPrefix(p, "/api/web/") || strings.HasPrefix(p, "/calendar/")
 }
 
@@ -369,8 +388,17 @@ func (a *webApp) serveAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch {
+	case parts[0] == "inventory":
+		if err := a.resolveInventoryAccess(u); err != nil {
+			log.Error("load inventory access failed", "err", err)
+			writeJSONError(w, http.StatusServiceUnavailable, "Inventory is unavailable. Try again in a minute.")
+			return
+		}
+		a.serveInventoryAPI(w, r, u, parts[1:])
+		return
 	case r.Method == http.MethodGet && path == "me":
-		writeWebJSON(w, http.StatusOK, map[string]any{"id": u.ID, "name": u.Name, "book": u.Book, "approve": u.Approve, "admin": u.Admin})
+		_ = a.resolveInventoryAccess(u)
+		writeWebJSON(w, http.StatusOK, map[string]any{"id": u.ID, "name": u.Name, "book": u.Book, "approve": u.Approve, "admin": u.Admin, "inventory": u.Inventory})
 
 	case r.Method == http.MethodGet && path == "bookings":
 		from, err1 := time.ParseInLocation("2006-01-02", r.URL.Query().Get("from"), service.BookingLocation)

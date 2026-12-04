@@ -75,7 +75,10 @@ func Migrate(db *sql.DB) error {
 	if err := migrateUSBReader(db); err != nil {
 		return err
 	}
-	return migrateBookings(db)
+	if err := migrateBookings(db); err != nil {
+		return err
+	}
+	return migrateInventory(db)
 }
 
 // addColumnIfMissing adds a column to a table if it doesn't already exist.

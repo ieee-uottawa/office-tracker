@@ -1,0 +1,265 @@
+{{define "content"}}
+<section class="relative w-full pt-12 md:pt-16">
+  <div class="container">
+    <header class="space-y-4">
+      <h1 class="page-title">Inventory</h1>
+      {{if .User.Inventory}}
+      <p class="page-intro">McNaughton Centre hardware and office supplies. Manage stock and track active loans.</p>
+      {{else}}
+      <p class="page-intro">McNaughton Centre hardware and office supplies. Contact the McNaughton Centre Director to borrow items.</p>
+      {{end}}
+    </header>
+    {{if .User.Inventory}}
+    <nav class="tab-row mt-8" role="tablist" aria-label="Inventory sections">
+      <a href="#catalog" class="nav-item" role="tab" id="tab-catalog" aria-controls="panel-catalog" data-tab="catalog">Catalog</a>
+      <a href="#loans" class="nav-item" role="tab" id="tab-loans" aria-controls="panel-loans" data-tab="loans">Loans <span class="font-mono text-xs text-muted-foreground" data-loans-badge></span></a>
+      {{if .User.Admin}}<a href="#access" class="nav-item" role="tab" id="tab-access" aria-controls="panel-access" data-tab="access">Access</a>{{end}}
+    </nav>
+    {{end}}
+  </div>
+</section>
+
+<div class="container pb-12 pt-8 md:pb-16 md:pt-10">
+
+  <div class="stat-grid mb-10 grid-cols-2 {{if .User.Inventory}}lg:grid-cols-4{{else}}lg:grid-cols-3{{end}}">
+    <div class="stat"><span class="stat-value" data-stat="items">—</span><span class="stat-label">Items</span></div>
+    <div class="stat"><span class="stat-value" data-stat="units">—</span><span class="stat-label">Tracked units</span></div>
+    <div class="stat"><span class="stat-value" data-stat="loaned">—</span><span class="stat-label">On loan</span></div>
+    {{if .User.Inventory}}<div class="stat"><span class="stat-value" data-stat="overdue">—</span><span class="stat-label">Overdue loans</span></div>{{end}}
+  </div>
+
+  <!-- Catalog -->
+  <div id="panel-catalog" {{if .User.Inventory}}role="tabpanel" aria-labelledby="tab-catalog" data-panel="catalog"{{end}}>
+    <section aria-labelledby="catalog-heading">
+      <header class="section-head">
+        <h2 id="catalog-heading">Catalog</h2>
+        <span class="meta tabular-nums" data-catalog-meta></span>
+      </header>
+      {{if .User.Inventory}}
+      <div class="toolbar">
+        <button type="button" class="btn btn-default btn-sm" data-action="item-new">Add item</button>
+        <button type="button" class="btn btn-outline btn-sm" data-action="loan-new">Lend item</button>
+        <button type="button" class="btn btn-outline btn-sm" data-action="csv-import">Import CSV</button>
+        <a href="/api/web/inventory/export" class="btn btn-outline btn-sm" data-csv-export>Export CSV</a>
+        <input type="file" accept=".csv,text/csv" class="sr-only" tabindex="-1" aria-hidden="true" data-csv-file>
+      </div>
+      {{end}}
+      <form class="{{if .User.Inventory}}mt-8 {{end}}grid grid-cols-2 items-end gap-4 lg:grid-cols-[2fr_1fr_1fr_auto]" data-catalog-filters>
+        <div class="field col-span-2 lg:col-span-1">
+          <label class="label" for="inv-search">Search</label>
+          <input id="inv-search" name="search" type="search" placeholder="Name, location, notes…" class="input" autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="label" for="inv-category">Category</label>
+          <select id="inv-category" name="category" class="select">
+            <option value="">All categories</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="label" for="inv-status">Availability</label>
+          <select id="inv-status" name="status" class="select">
+            <option value="all">All items</option>
+            <option value="available">Available</option>
+            <option value="loaned">On loan</option>
+            <option value="out">Out of stock</option>
+          </select>
+        </div>
+        <button type="reset" class="btn btn-ghost btn-sm justify-self-start">Reset</button>
+      </form>
+      <div class="relative mt-8 overflow-x-auto">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th class="whitespace-nowrap">Category</th>
+              <th>Location</th>
+              <th class="whitespace-nowrap text-right">Stock</th>
+              {{if .User.Inventory}}<th class="pr-0"><span class="sr-only">Actions</span></th>{{end}}
+            </tr>
+          </thead>
+          <tbody data-items></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  {{if .User.Inventory}}
+  <!-- Loans -->
+  <div id="panel-loans" role="tabpanel" aria-labelledby="tab-loans" data-panel="loans" hidden>
+    <section aria-labelledby="loans-heading">
+      <header class="section-head">
+        <h2 id="loans-heading">Hardware loans</h2>
+        <span class="meta tabular-nums" data-loans-meta></span>
+      </header>
+      <div class="toolbar justify-between">
+        <div class="toolbar">
+          <button type="button" class="btn btn-default btn-sm" data-action="loan-new">Lend item</button>
+          <div class="btn-group inline-flex" role="group" aria-label="Loan status">
+            <button type="button" class="btn btn-outline btn-sm" data-loan-view="active" aria-pressed="true">Out now</button>
+            <button type="button" class="btn btn-outline btn-sm" data-loan-view="returned" aria-pressed="false">History</button>
+          </div>
+        </div>
+        <div class="w-full sm:w-64">
+          <label class="sr-only" for="loans-search">Filter loans</label>
+          <input id="loans-search" type="search" placeholder="Filter by item or borrower…" class="input" data-loans-search autocomplete="off">
+        </div>
+      </div>
+      <div class="relative mt-8 overflow-x-auto">
+        <table class="table">
+          <thead data-loans-head></thead>
+          <tbody data-loans></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  {{end}}
+
+  {{if .User.Admin}}
+  <!-- Access -->
+  <div id="panel-access" role="tabpanel" aria-labelledby="tab-access" data-panel="access" hidden>
+    <section aria-labelledby="access-heading" class="space-y-8">
+      <header class="section-head">
+        <h2 id="access-heading">Inventory access</h2>
+        <span class="meta" data-managers-meta></span>
+      </header>
+      <p class="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+        Server admins (Manage Server) always have full inventory control. Grant the McNaughton Centre Director's Discord role or user ID below so they can manage items and hardware loans without full admin access.
+      </p>
+
+      <div class="grid gap-6 md:grid-cols-2">
+        <form class="space-y-4 rounded border border-border p-5" data-add-role-form novalidate>
+          <h3 class="font-display text-lg font-medium">Grant by Discord role</h3>
+          <div class="field">
+            <label class="label" for="manager-role">Exec server role</label>
+            <select id="manager-role" name="subject_id" class="select" data-role-options>
+              <option value="">Loading roles…</option>
+            </select>
+          </div>
+          <p class="text-sm font-medium empty:hidden" data-form-error role="alert"></p>
+          <button type="submit" class="btn btn-default btn-sm">Add role</button>
+        </form>
+
+        <form class="space-y-4 rounded border border-border p-5" data-add-user-form novalidate>
+          <h3 class="font-display text-lg font-medium">Grant by Discord user ID</h3>
+          <div class="field">
+            <label class="label" for="manager-user">Discord user ID</label>
+            <input id="manager-user" name="subject_id" type="text" inputmode="numeric" placeholder="e.g. 123456789012345678" class="input font-mono" autocomplete="off" spellcheck="false">
+          </div>
+          <p class="text-sm font-medium empty:hidden" data-form-error role="alert"></p>
+          <button type="submit" class="btn btn-default btn-sm">Add user</button>
+        </form>
+      </div>
+
+      <div class="relative overflow-x-auto">
+        <table class="table whitespace-nowrap">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Name</th>
+              <th>Discord ID</th>
+              <th class="pr-0"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody data-managers></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  {{end}}
+</div>
+
+{{if .User.Inventory}}
+<!-- Item drawer -->
+<div class="drawer" data-drawer="item" hidden>
+  <div class="drawer-backdrop" data-drawer-close></div>
+  <form class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="item-drawer-title" data-item-form novalidate>
+    <div class="flex items-center justify-between gap-4 border-b border-border px-6 py-5">
+      <h2 id="item-drawer-title" class="font-display text-2xl font-medium" data-item-form-title>Add item</h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-drawer-close aria-label="Close">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="flex-1 space-y-5 px-6 py-6">
+      <input type="hidden" name="id">
+      <div class="field">
+        <label class="label" for="item-name">Item name</label>
+        <input id="item-name" name="name" type="text" class="input" required maxlength="150" autocomplete="off">
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="field">
+          <label class="label" for="item-category">Category</label>
+          <input id="item-category" name="category" type="text" list="category-suggestions" placeholder="e.g. Hardware" class="input" maxlength="80" autocomplete="off">
+          <datalist id="category-suggestions" data-category-list></datalist>
+        </div>
+        <div class="field">
+          <label class="label" for="item-quantity">Quantity</label>
+          <input id="item-quantity" name="quantity" type="number" min="0" max="1000000" placeholder="Uncounted" class="input tabular-nums">
+        </div>
+      </div>
+      <div class="field">
+        <label class="label" for="item-location">Location</label>
+        <input id="item-location" name="location" type="text" placeholder="e.g. Locker 3, shelf 2" class="input" maxlength="200" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="label" for="item-notes">Notes</label>
+        <textarea id="item-notes" name="notes" class="textarea" maxlength="500" placeholder="Optional details, box contents, condition…"></textarea>
+      </div>
+      <p class="meta empty:hidden" data-item-loan-note></p>
+      <p class="text-sm font-medium empty:hidden" data-form-error role="alert"></p>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 border-t border-border px-6 py-5">
+      <button type="submit" class="btn btn-default">Save</button>
+      <button type="button" class="btn btn-ghost" data-drawer-close>Cancel</button>
+      <button type="button" class="btn btn-outline ml-auto" data-action="item-delete-current" data-confirm hidden>Delete</button>
+    </div>
+  </form>
+</div>
+
+<!-- Lend drawer -->
+<div class="drawer" data-drawer="loan" hidden>
+  <div class="drawer-backdrop" data-drawer-close></div>
+  <form class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="loan-drawer-title" data-loan-form novalidate>
+    <div class="flex items-center justify-between gap-4 border-b border-border px-6 py-5">
+      <h2 id="loan-drawer-title" class="font-display text-2xl font-medium">Lend item</h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-drawer-close aria-label="Close">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="flex-1 space-y-5 px-6 py-6">
+      <div class="field">
+        <label class="label" for="loan-item">Item</label>
+        <select id="loan-item" name="item_id" class="select" required></select>
+        <p class="meta empty:hidden" data-loan-stock-hint></p>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="field">
+          <label class="label" for="loan-quantity">Quantity</label>
+          <input id="loan-quantity" name="quantity" type="number" min="1" value="1" class="input tabular-nums" required>
+        </div>
+        <div class="field">
+          <label class="label" for="loan-due">Due date <span class="text-muted-foreground font-normal">(optional)</span></label>
+          <input id="loan-due" name="due_date" type="date" class="input">
+        </div>
+      </div>
+      <div class="field">
+        <label class="label" for="loan-borrower">Borrower name</label>
+        <input id="loan-borrower" name="borrower_name" type="text" placeholder="e.g. Quinn" class="input" required maxlength="120" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="label" for="loan-contact">Contact <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <input id="loan-contact" name="borrower_contact" type="text" placeholder="Discord handle or email" class="input" maxlength="120" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="label" for="loan-notes">Notes <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <textarea id="loan-notes" name="notes" class="textarea" maxlength="500" placeholder="Project, included cables, condition…"></textarea>
+      </div>
+      <p class="text-sm font-medium empty:hidden" data-form-error role="alert"></p>
+    </div>
+    <div class="flex gap-3 border-t border-border px-6 py-5">
+      <button type="submit" class="btn btn-default">Record loan</button>
+      <button type="button" class="btn btn-ghost" data-drawer-close>Cancel</button>
+    </div>
+  </form>
+</div>
+{{end}}
+{{end}}

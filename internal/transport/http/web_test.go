@@ -48,9 +48,10 @@ func (f *fakeDiscord) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]string{"id": f.login, "username": f.login, "global_name": strings.ToUpper(f.login[:1]) + f.login[1:]})
 	case r.URL.Path == "/guilds/exec":
 		_ = json.NewEncoder(w).Encode(map[string]any{"owner_id": f.owner, "roles": []map[string]string{
-			{"id": "exec", "permissions": "0"},
-			{"id": "managers", "permissions": "32"},
-			{"id": service.SigningOfficerRoleID, "permissions": "0"},
+			{"id": "exec", "name": "Exec", "permissions": "0"},
+			{"id": "managers", "name": "Webmaster", "permissions": "32"},
+			{"id": "999000111", "name": "McNaughton Centre Director", "permissions": "0"},
+			{"id": service.SigningOfficerRoleID, "name": "Signing Officer", "permissions": "0"},
 		}})
 	case strings.HasPrefix(r.URL.Path, "/guilds/exec/members/"):
 		id := strings.TrimPrefix(r.URL.Path, "/guilds/exec/members/")
@@ -66,20 +67,23 @@ func (f *fakeDiscord) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type webHarness struct {
-	t       *testing.T
-	server  *httptest.Server
-	discord *fakeDiscord
-	booking *service.BookingService
-	changes int
-	mu      sync.Mutex
+	t         *testing.T
+	server    *httptest.Server
+	discord   *fakeDiscord
+	booking   *service.BookingService
+	inventory *service.InventoryService
+	changes   int
+	mu        sync.Mutex
 }
 
 func newWebHarness(t *testing.T) *webHarness {
 	t.Helper()
 	discord := &fakeDiscord{members: map[string][]string{
-		"alice":   {"exec"},
-		"officer": {"exec", service.SigningOfficerRoleID},
-		"admin":   {"exec", "managers"},
+		"alice":     {"exec"},
+		"officer":   {"exec", service.SigningOfficerRoleID},
+		"admin":     {"exec", "managers"},
+		"100000001": {"exec"},
+		"100000002": {"exec", "999000111"},
 	}, owner: "owner"}
 	stub := httptest.NewServer(discord)
 	t.Cleanup(stub.Close)
@@ -93,10 +97,15 @@ func newWebHarness(t *testing.T) *webHarness {
 	userRepo, sessionRepo := &repository.UserRepo{DB: db}, &repository.SessionRepo{DB: db}
 	srv := New("0", service.NewAttendanceService(userRepo, sessionRepo), &service.UserService{Users: userRepo}, &service.SessionService{Sessions: sessionRepo},
 		&service.OfficeStatsService{Sessions: sessionRepo}, service.NewEnvironmentService(time.Minute), nil, MiddlewareConfig{})
-	h := &webHarness{t: t, discord: discord, booking: &service.BookingService{Repo: &repository.BookingRepo{DB: db}}}
+	h := &webHarness{
+		t:         t,
+		discord:   discord,
+		booking:   &service.BookingService{Repo: &repository.BookingRepo{DB: db}},
+		inventory: &service.InventoryService{Repo: &repository.InventoryRepo{DB: db}},
+	}
 	require.NoError(t, srv.EnableWeb(WebConfig{
 		PublicURL: "http://office.test", ClientID: "client", ClientSecret: "secret", SessionSecret: "session-secret",
-		BotToken: "bot", GuildID: "exec", APIKey: "script-key", Booking: h.booking,
+		BotToken: "bot", GuildID: "exec", APIKey: "script-key", Booking: h.booking, Inventory: h.inventory,
 		OnBookingChange: func() { h.mu.Lock(); h.changes++; h.mu.Unlock() },
 	}))
 	h.server = httptest.NewServer(srv.Handler())

@@ -30,6 +30,7 @@
     <nav class="hidden flex-row items-center gap-1 lg:flex lg:justify-self-center" aria-label="Primary">
       <a href="/" class="nav-item" {{if eq .Page "calendar"}}aria-current="page"{{end}}>Calendar</a>
       <a href="/?view=mine" class="nav-item" data-open-mine>My bookings</a>
+      <a href="/inventory" class="nav-item" {{if eq .Page "inventory"}}aria-current="page"{{end}}>Inventory</a>
       {{if .User.Approve}}<a href="/?view=requests" class="nav-item" data-open-requests>Requests</a>{{end}}
       {{if .User.Admin}}<a href="/admin" class="nav-item" {{if eq .Page "admin"}}aria-current="page"{{end}}>Admin</a>{{end}}
     </nav>
@@ -53,6 +54,7 @@
           <p class="px-3 py-2 meta">Signed in with Discord</p>
           <a href="/" class="block rounded px-3 py-2 hover:bg-accent lg:hidden">Calendar</a>
           <a href="/?view=mine" class="block rounded px-3 py-2 hover:bg-accent lg:hidden" data-open-mine>My bookings</a>
+          <a href="/inventory" class="block rounded px-3 py-2 hover:bg-accent lg:hidden">Inventory</a>
           {{if .User.Approve}}<a href="/?view=requests" class="block rounded px-3 py-2 hover:bg-accent lg:hidden" data-open-requests>Requests</a>{{end}}
           {{if .User.Admin}}<a href="/admin" class="block rounded px-3 py-2 hover:bg-accent lg:hidden">Admin</a>{{end}}
           <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="w-full rounded px-3 py-2 text-left hover:bg-accent">Sign out</button></form>

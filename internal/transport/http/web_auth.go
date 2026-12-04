@@ -42,6 +42,7 @@ type WebConfig struct {
 	GuildID       string // exec server
 	APIKey        string // still accepted on management endpoints for scripts
 	Booking       *service.BookingService
+	Inventory     *service.InventoryService
 	// OnBookingChange runs after a booking changes so Discord updates quickly.
 	OnBookingChange func()
 }
@@ -61,6 +62,7 @@ type webUser struct {
 	Roles            []string
 	Book, Approve    bool
 	Admin            bool
+	Inventory        bool
 	csrf             string
 }
 
@@ -94,6 +96,7 @@ type guildInfo struct {
 	OwnerID string `json:"owner_id"`
 	Roles   []struct {
 		ID          string `json:"id"`
+		Name        string `json:"name"`
 		Permissions string `json:"permissions"`
 	} `json:"roles"`
 }
@@ -288,6 +291,7 @@ func (a *webAuth) user(r *http.Request) (*webUser, error) {
 	}
 	u.Book, u.Approve = access.Book, access.Approve
 	u.Admin = a.isAdmin(r.Context(), u.ID, m.Roles)
+	u.Inventory = u.Admin
 	return u, nil
 }
 
